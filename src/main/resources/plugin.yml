@@ -1,0 +1,27 @@
+name: DentLordKits
+main: dentlord.kits.DentLordKits
+version: 1.0
+api-version: "1.21"
+commands:
+  kit:
+    description: Меню китов
+    usage: /kit pvp
+  dlitem:
+    description: Выдать сферу или зелье
+    usage: /dlitem <sphere|potion> <id> [игрок] [кол-во]
+    permission: dentlord.admin
+permissions:
+  dentlord.admin: {default: op}
+  kit.vip: {default: op}
+  kit.creative: {default: op}
+  kit.moder: {default: op}
+  kit.major: {default: op}
+  kit.monster: {default: op}
+  kit.titan: {default: op}
+  kit.legend: {default: op}
+  kit.gladmin: {default: op}
+  kit.glava: {default: op}
+  kit.op: {default: op}
+  kit.phoenix: {default: op}
+  kit.administrator: {default: op}
+  kit.operator: {default: op}
