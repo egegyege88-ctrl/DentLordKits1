@@ -91,10 +91,12 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         getDataFolder().mkdirs();
         dataFile = new File(getDataFolder(), "data.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
-        getCommand("kit").setExecutor(this);
-        getCommand("kits").setExecutor(this);
-        getCommand("dlitem").setExecutor(this);
-        getCommand("dlitem").setTabCompleter(this);
+        for (String n : new String[]{"kit", "kits", "dlitem"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc == null) continue;
+            pc.setExecutor(this);
+            if (n.equals("dlitem")) pc.setTabCompleter(this);
+        }
         Bukkit.getPluginManager().registerEvents(this, this);
     }
 
