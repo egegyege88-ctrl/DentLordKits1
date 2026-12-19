@@ -9,6 +9,11 @@ commands:
   kits:
     description: Меню китов
     usage: /kits
+  talisman:
+    description: Выдать талисман
+    usage: /talisman give <id> [игрок] [кол-во]
+    aliases: [tal]
+    permission: dentlord.admin
   dlitem:
     description: Выдать сферу или зелье
     usage: /dlitem <sphere|potion> <id> [игрок] [кол-во]
