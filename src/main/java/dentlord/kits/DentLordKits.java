@@ -71,6 +71,12 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
     static final List<String> POTIONS = List.of("pobeditel", "assasin", "ubiystvo", "sila");
 
     private NamespacedKey sphereKey;
+    private Spheres spheres;
+    private Talismans talismans;
+
+    static final int[] TAL_TIER = {4, 6, 8, 9, 10, 12};
+    static final Talismans.Type[] TAL_ORDER = {Talismans.Type.TITAN, Talismans.Type.AURORA,
+        Talismans.Type.DAMAGE, Talismans.Type.ZHEST, Talismans.Type.DEMENTIA, Talismans.Type.VLAST};
     private File dataFile;
     private YamlConfiguration data;
     private final Map<String, Long> sphereCd = new HashMap<>();
@@ -98,6 +104,10 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
             if (n.equals("dlitem")) pc.setTabCompleter(this);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
+        spheres = new Spheres(this);
+        spheres.register();
+        talismans = new Talismans(this);
+        talismans.register();
     }
 
     // ===== КОМАНДЫ =====
@@ -110,7 +120,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         }
         // /dlitem <sphere|potion> <id> [игрок] [кол-во]
         if (!s.hasPermission("dentlord.admin")) { s.sendMessage("§cНет прав."); return true; }
-        if (a.length < 2) { s.sendMessage("§c/dlitem <sphere|potion> <id> [игрок] [кол-во]"); return true; }
+        if (a.length < 2) { s.sendMessage("§c/dlitem <cube|sphere|potion> <id> [игрок] [кол-во]"); return true; }
         Player target = a.length >= 3 ? Bukkit.getPlayer(a[2]) : (s instanceof Player pl ? pl : null);
         if (target == null) { s.sendMessage("§cИгрок не найден."); return true; }
         int amount = 1;
@@ -118,6 +128,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         ItemStack it = null;
         if (a[0].equalsIgnoreCase("sphere")) it = sphere(a[1].toLowerCase());
         else if (a[0].equalsIgnoreCase("potion")) it = potion(a[1].toLowerCase());
+        else if (a[0].equalsIgnoreCase("cube")) it = spheres.create(a[1].toLowerCase());
         if (it == null) { s.sendMessage("§cТакого предмета нет."); return true; }
         for (int i = 0; i < amount; i++) giveOrDrop(target, it.clone());
         s.sendMessage("§aВыдано: " + amount + " шт. игроку " + target.getName());
@@ -127,9 +138,10 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) { out.add("sphere"); out.add("potion"); }
+        if (a.length == 1) { out.add("cube"); out.add("sphere"); out.add("potion"); }
         else if (a.length == 2) {
-            if (a[0].equalsIgnoreCase("sphere")) SPHERES.forEach(x -> out.add(x.id()));
+            if (a[0].equalsIgnoreCase("cube")) out.addAll(Spheres.ids());
+            else if (a[0].equalsIgnoreCase("sphere")) SPHERES.forEach(x -> out.add(x.id()));
             else if (a[0].equalsIgnoreCase("potion")) out.addAll(POTIONS);
         }
         else if (a.length == 3) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
@@ -160,6 +172,8 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         l.add("§7Тотемов бессмертия: §f" + totems);
         if (egap > 0) l.add("§7Зачарованных яблок: §f" + egap);
         if (spheres > 0) l.add("§7Сфер: §f" + spheres);
+        int tals = t >= 6 ? 2 : (t >= 4 ? 1 : 0);
+        if (tals > 0) l.add("§7Талисманов: §f" + tals);
         return l;
     }
 
@@ -431,13 +445,22 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         if (t >= 6) in.addItem(potion("assasin"));
         if (t >= 8) in.addItem(potion("ubiystvo"));
 
-        if (t >= 3) in.addItem(sphere("damage"));
-        if (t >= 4) in.addItem(sphere("winner"));
-        if (t >= 5) in.addItem(sphere("znati"));
-        if (t >= 6) in.addItem(sphere("asti"));
-        if (t >= 8) in.addItem(sphere("destiya"));
-        if (t >= 10) in.addItem(sphere("death"));
-        if (t >= 12) in.addItem(sphere("smertonosets"));
+        if (t >= 3) in.addItem(spheres.create("yarost"));
+        if (t >= 4) in.addItem(spheres.create("briz"));
+        if (t >= 5) in.addItem(spheres.create("granit"));
+        if (t >= 6) in.addItem(spheres.create("rassvet"));
+        if (t >= 8) in.addItem(spheres.create("burya"));
+        if (t >= 10) in.addItem(spheres.create("ten"));
+        if (t >= 12) in.addItem(spheres.create("bezdna"));
+
+        // талисманы: два самых сильных из доступных этому киту
+        int given = 0;
+        for (int i = TAL_TIER.length - 1; i >= 0 && given < 2; i--) {
+            if (t >= TAL_TIER[i]) {
+                in.addItem(talismans.create(TAL_ORDER[i]));
+                given++;
+            }
+        }
 
         meta.setBlockState(box);
         meta.setDisplayName(c + "§lKit " + (t == 0 ? "PVP" : r.name()));
