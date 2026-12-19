@@ -6,6 +6,9 @@ commands:
   kit:
     description: Меню китов
     usage: /kit pvp
+  kits:
+    description: Меню китов
+    usage: /kits
   dlitem:
     description: Выдать сферу или зелье
     usage: /dlitem <sphere|potion> <id> [игрок] [кол-во]
