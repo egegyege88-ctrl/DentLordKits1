@@ -34,7 +34,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
-/** Талисманы: зачарованные тотемы, дающие эффекты, пока лежат в руке. */
+/** Талисманы: зачарованные тотемы, дающие эффекты, пока лежат во второй руке. */
 public class Talismans implements Listener, CommandExecutor, TabCompleter {
 
     enum Type {
@@ -160,7 +160,7 @@ public class Talismans implements Listener, CommandExecutor, TabCompleter {
         lore.add("§7Эффекты:");
         lore.addAll(t.lore);
         lore.add("");
-        lore.add("§8Держи в руке, чтобы получить силу");
+        lore.add("§8Возьми во вторую руку, чтобы получить силу");
         lore.add("§8§m                              ");
         m.setLore(lore);
         m.setEnchantmentGlintOverride(true);
@@ -177,10 +177,8 @@ public class Talismans implements Listener, CommandExecutor, TabCompleter {
 
     private Set<Type> active(Player p) {
         Set<Type> s = EnumSet.noneOf(Type.class);
-        Type a = of(p.getInventory().getItemInMainHand());
-        Type b = of(p.getInventory().getItemInOffHand());
-        if (a != null) s.add(a);
-        if (b != null) s.add(b);
+        Type t = of(p.getInventory().getItemInOffHand());
+        if (t != null) s.add(t);
         return s;
     }
 
