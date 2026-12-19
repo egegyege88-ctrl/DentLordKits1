@@ -16,6 +16,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -49,7 +50,10 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         new Rank("administrator", "ADMINISTRATOR", "§3", 6500, "CYAN"),
         new Rank("operator", "OPERATOR", "§d", 10000, "MAGENTA")
     );
-    static final int[] SLOTS = {4, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24};
+    static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+    static final int CLOSE_SLOT = 40;
+    static final int[] COLORS = {0xE02020, 0x55FF55, 0x55FFFF, 0x5555FF, 0xFFFF55, 0x00AA00, 0xAA00AA,
+        0xFFAA00, 0xFF5555, 0xAA0000, 0xFF69B4, 0xFF8C00, 0x00AAAA, 0xFF55FF};
 
     // ===== СФЕРЫ =====
     record Sphere(String id, String name, String color, Material mat, int cd, String desc) {}
@@ -75,6 +79,12 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         public Inventory getInventory() { return null; }
     }
 
+    static class PreviewHolder implements InventoryHolder {
+        final int tier;
+        PreviewHolder(int tier) { this.tier = tier; }
+        public Inventory getInventory() { return null; }
+    }
+
     @Override
     public void onEnable() {
         sphereKey = new NamespacedKey(this, "sphere");
@@ -82,6 +92,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         dataFile = new File(getDataFolder(), "data.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         getCommand("kit").setExecutor(this);
+        getCommand("kits").setExecutor(this);
         getCommand("dlitem").setExecutor(this);
         getCommand("dlitem").setTabCompleter(this);
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -90,7 +101,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
     // ===== КОМАНДЫ =====
     @Override
     public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
-        if (c.getName().equalsIgnoreCase("kit")) {
+        if (c.getName().equalsIgnoreCase("kit") || c.getName().equalsIgnoreCase("kits")) {
             if (!(s instanceof Player p)) { s.sendMessage("Только для игроков."); return true; }
             openMenu(p);
             return true;
@@ -125,49 +136,205 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
     }
 
     // ===== МЕНЮ =====
-    private void openMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(new MenuHolder(), 36, "§8Киты DentLord");
-        ItemStack pane = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta pm = pane.getItemMeta();
-        pm.setDisplayName("§bDentLord");
-        pane.setItemMeta(pm);
-        for (int i = 0; i < 36; i++) inv.setItem(i, pane);
+    private ItemStack filler(Material m) {
+        ItemStack it = new ItemStack(m);
+        ItemMeta im = it.getItemMeta();
+        im.setDisplayName(" ");
+        it.setItemMeta(im);
+        return it;
+    }
 
+    private List<String> contents(int t) {
+        String pre = (t == 0 || t >= 4) ? "§8Незеритовая" : "§bАлмазная";
+        int prot = t == 0 ? 4 : t < 3 ? 3 : t < 9 ? 4 : t < 12 ? 5 : 6;
+        int sharp = t == 0 ? 5 : 4 + t / 4;
+        int totems = t == 0 ? 2 : 1 + t / 6;
+        int egap = t == 0 ? 8 : (t >= 3 ? t : 0);
+        int spheres = (t >= 3 ? 1 : 0) + (t >= 4 ? 1 : 0) + (t >= 5 ? 1 : 0) + (t >= 6 ? 1 : 0)
+            + (t >= 8 ? 1 : 0) + (t >= 10 ? 1 : 0) + (t >= 12 ? 1 : 0);
+        List<String> l = new ArrayList<>();
+        l.add("§7Броня: " + pre + " §7(Защита " + prot + ")");
+        l.add("§7Меч: §fОстрота " + sharp);
+        l.add("§7Тотемов бессмертия: §f" + totems);
+        if (egap > 0) l.add("§7Зачарованных яблок: §f" + egap);
+        if (spheres > 0) l.add("§7Сфер: §f" + spheres);
+        return l;
+    }
+
+    private void openMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(new MenuHolder(), 45, "§8§l» §bКиты §3DentLord §8§l«");
+        ItemStack dark = filler(Material.BLACK_STAINED_GLASS_PANE);
+        ItemStack blue = filler(Material.CYAN_STAINED_GLASS_PANE);
+        ItemStack gray = filler(Material.GRAY_STAINED_GLASS_PANE);
+        for (int i = 0; i < 45; i++) inv.setItem(i, gray);
+        for (int i = 0; i < 9; i++) {
+            inv.setItem(i, i % 2 == 0 ? dark : blue);
+            inv.setItem(36 + i, i % 2 == 0 ? dark : blue);
+        }
+
+        int ready = 0;
         for (int t = 0; t < RANKS.size(); t++) {
             Rank r = RANKS.get(t);
-            ItemStack it = new ItemStack(Material.valueOf(r.shulker() + "_SHULKER_BOX"));
-            ItemMeta m = it.getItemMeta();
-            m.setDisplayName(r.color() + "§lKit " + (t == 0 ? "PVP" : r.name()));
+            boolean can = canUse(p, t);
+            long left = can ? remaining(p, t) : 0;
+            boolean ok = can && left <= 0;
+            if (ok) ready++;
+
+            ItemStack it = new ItemStack(Material.LEATHER_CHESTPLATE);
+            LeatherArmorMeta m = (LeatherArmorMeta) it.getItemMeta();
+            m.setColor(Color.fromRGB(COLORS[t]));
+            m.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
+            m.setDisplayName(r.color() + "§l" + (t == 0 ? "PVP" : r.name()));
+
             List<String> lore = new ArrayList<>();
-            lore.add(t == 0 ? "§7Набор Смертоносца (для всех)" : "§7Привилегия: " + r.color() + r.name() + " §8(" + r.price() + " руб.)");
-            lore.add("§7Перезарядка: §f" + cooldownMin(t) + " мин");
+            lore.add("§8§m                              ");
+            lore.add(t == 0 ? "§7Привилегия: §aДоступен всем" : "§7Привилегия: " + r.color() + r.name());
+            if (t > 0) lore.add("§7Цена привилегии: §f" + r.price() + " руб.");
             lore.add("");
-            if (!canUse(p, t)) lore.add("§c✖ Нужна привилегия " + r.name());
-            else {
-                long left = remaining(p, t);
-                lore.add(left > 0 ? "§cДоступен через: §f" + fmt(left) : "§aНажми, чтобы получить!");
+            lore.addAll(contents(t));
+            lore.add("");
+            lore.add("§7Получить можно: §f1 раз в 24 часа");
+            lore.add("§8§m                              ");
+            if (!can) {
+                lore.add("§c✖ Нужна привилегия " + r.color() + r.name());
+            } else if (left > 0) {
+                lore.add("§e⌛ Будет доступен через §f" + fmt(left));
+            } else {
+                lore.add("§a✔ Кит готов к получению!");
             }
+            lore.add("§8Нажми, чтобы посмотреть содержимое");
             m.setLore(lore);
+            if (ok) m.setEnchantmentGlintOverride(true);
             it.setItemMeta(m);
             inv.setItem(SLOTS[t], it);
         }
+
+        ItemStack info = new ItemStack(Material.BOOK);
+        ItemMeta im = info.getItemMeta();
+        im.setDisplayName("§b§lКиты DentLord");
+        im.setLore(List.of(
+            "§7Чем выше привилегия, тем",
+            "§7сильнее кит.",
+            "",
+            "§7Каждый кит можно получить",
+            "§7раз в §f24 часа§7.",
+            "",
+            "§7Готово к получению: §a" + ready + "§7/§f" + RANKS.size()));
+        info.setItemMeta(im);
+        inv.setItem(4, info);
+
+        ItemStack close = new ItemStack(Material.BARRIER);
+        ItemMeta cm = close.getItemMeta();
+        cm.setDisplayName("§cЗакрыть");
+        close.setItemMeta(cm);
+        inv.setItem(CLOSE_SLOT, close);
+
+        p.playSound(p.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.6f, 1.2f);
+        p.openInventory(inv);
+    }
+
+    // ===== ОКНО С СОДЕРЖИМЫМ КИТА =====
+    private void openPreview(Player p, int t) {
+        Rank r = RANKS.get(t);
+        String title = r.color() + "§l" + (t == 0 ? "PVP" : r.name());
+        Inventory inv = Bukkit.createInventory(new PreviewHolder(t), 54, "§8§l» " + title + " §8§lкит «");
+        ItemStack dark = filler(Material.BLACK_STAINED_GLASS_PANE);
+        ItemStack blue = filler(Material.CYAN_STAINED_GLASS_PANE);
+        ItemStack gray = filler(Material.GRAY_STAINED_GLASS_PANE);
+        for (int i = 0; i < 54; i++) inv.setItem(i, gray);
+        for (int i = 0; i < 9; i++) {
+            inv.setItem(i, i % 2 == 0 ? dark : blue);
+            inv.setItem(36 + i, i % 2 == 0 ? dark : blue);
+            inv.setItem(45 + i, i % 2 == 0 ? dark : blue);
+        }
+
+        // шапка: нагрудник привилегии
+        ItemStack head = new ItemStack(Material.LEATHER_CHESTPLATE);
+        LeatherArmorMeta hm = (LeatherArmorMeta) head.getItemMeta();
+        hm.setColor(Color.fromRGB(COLORS[t]));
+        hm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
+        hm.setDisplayName(title);
+        hm.setLore(List.of(
+            "§7Привилегия: " + (t == 0 ? "§aДоступен всем" : r.color() + r.name()),
+            "§7Ниже — всё, что входит в кит"));
+        head.setItemMeta(hm);
+        inv.setItem(4, head);
+
+        // содержимое кита
+        ItemStack kit = buildKit(t);
+        BlockStateMeta km = (BlockStateMeta) kit.getItemMeta();
+        Inventory content = ((ShulkerBox) km.getBlockState()).getInventory();
+        int slot = 9;
+        for (ItemStack it : content.getContents()) {
+            if (it == null) continue;
+            if (slot >= 36) break;
+            inv.setItem(slot++, it.clone());
+        }
+
+        // назад
+        ItemStack back = new ItemStack(Material.ARROW);
+        ItemMeta bm = back.getItemMeta();
+        bm.setDisplayName("§7« Назад к списку китов");
+        back.setItemMeta(bm);
+        inv.setItem(45, back);
+
+        // кнопка забрать
+        boolean can = canUse(p, t);
+        long left = can ? remaining(p, t) : 0;
+        ItemStack btn;
+        ItemMeta m;
+        List<String> lore = new ArrayList<>();
+        if (!can) {
+            btn = new ItemStack(Material.RED_CONCRETE);
+            m = btn.getItemMeta();
+            m.setDisplayName("§c§l✖ Нужна привилегия " + r.color() + r.name());
+            lore.add("§7Цена привилегии: §f" + r.price() + " руб.");
+        } else if (left > 0) {
+            btn = new ItemStack(Material.YELLOW_CONCRETE);
+            m = btn.getItemMeta();
+            m.setDisplayName("§e§l⌛ Кит уже получен");
+            lore.add("§7Следующий кит через §f" + fmt(left));
+        } else {
+            btn = new ItemStack(Material.LIME_CONCRETE);
+            m = btn.getItemMeta();
+            m.setDisplayName("§a§l✔ Забрать кит");
+            lore.add("§7Следующий кит через §f24 часа");
+            lore.add("");
+            lore.add("§aНажми, чтобы получить!");
+            m.setEnchantmentGlintOverride(true);
+        }
+        m.setLore(lore);
+        btn.setItemMeta(m);
+        inv.setItem(49, btn);
+
+        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
         p.openInventory(inv);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof MenuHolder)) return;
+        InventoryHolder h = e.getInventory().getHolder();
+        if (!(h instanceof MenuHolder) && !(h instanceof PreviewHolder)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
         if (e.getClickedInventory() != e.getView().getTopInventory()) return;
+
+        if (h instanceof PreviewHolder ph) {
+            if (e.getSlot() == 45) { openMenu(p); return; }
+            if (e.getSlot() == 49) { giveKit(p, ph.tier); }
+            return;
+        }
+
+        if (e.getSlot() == CLOSE_SLOT) { p.closeInventory(); return; }
         for (int t = 0; t < SLOTS.length; t++) {
-            if (SLOTS[t] == e.getSlot()) { giveKit(p, t); return; }
+            if (SLOTS[t] == e.getSlot()) { openPreview(p, t); return; }
         }
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
-        if (e.getInventory().getHolder() instanceof MenuHolder) e.setCancelled(true);
+        InventoryHolder h = e.getInventory().getHolder();
+        if (h instanceof MenuHolder || h instanceof PreviewHolder) e.setCancelled(true);
     }
 
     // ===== ВЫДАЧА КИТА =====
@@ -179,7 +346,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         return false;
     }
 
-    private int cooldownMin(int tier) { return tier == 0 ? 30 : Math.max(10, 60 - 4 * (tier - 1)); }
+    private int cooldownMin(int tier) { return 24 * 60; }
 
     private long remaining(Player p, int tier) {
         long last = data.getLong(p.getUniqueId() + "." + RANKS.get(tier).id(), 0L);
@@ -187,8 +354,8 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
     }
 
     private String fmt(long ms) {
-        long s = ms / 1000;
-        return (s / 60) + "м " + (s % 60) + "с";
+        long s = Math.max(0, ms / 1000);
+        return (s / 3600) + "ч " + ((s % 3600) / 60) + "м " + (s % 60) + "с";
     }
 
     private void giveKit(Player p, int tier) {
@@ -207,7 +374,7 @@ public class DentLordKits extends JavaPlugin implements CommandExecutor, TabComp
         data.set(p.getUniqueId() + "." + r.id(), System.currentTimeMillis());
         try { data.save(dataFile); } catch (IOException ex) { ex.printStackTrace(); }
         giveOrDrop(p, buildKit(tier));
-        p.sendMessage("§aТы получил " + r.color() + "Kit " + (tier == 0 ? "PVP" : r.name()) + "§a!");
+        p.sendMessage("§aТы получил " + r.color() + "Kit " + (tier == 0 ? "PVP" : r.name()) + "§a! §7Следующий кит через §f24 часа§7.");
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         p.closeInventory();
     }
